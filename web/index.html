@@ -5,22 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#242625">
     <title>Security Check — Контроль кода</title>
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="Security Check">
-        <span class="brand-mark">SC</span>
+      <a class="brand" href="./" aria-label="Security Check">
+        <span class="brand-mark">CFT</span>
         <span>БЮРО//КОНТРОЛЯ<br>КОДА</span>
       </a>
-      <span class="status-stamp">ПОСТ № 07 / ЛОКАЛЬНЫЙ КОНТУР</span>
     </header>
 
     <main>
       <section class="intro" aria-labelledby="page-title">
         <figure class="signal-image">
-          <img src="/assets/concrete-audit-city.png" alt="Суровые бетонные здания под зимним серым небом">
-          <figcaption>СОСТОЯНИЕ СРЕДЫ: ПАСМУРНО</figcaption>
+          <img src="./assets/concrete-audit-city.png" alt="Суровые бетонные здания под зимним серым небом">
         </figure>
         <div class="intro-copy">
           <p class="eyebrow">БЮРО БЕЗОПАСНОСТИ / STATIC ANALYSIS</p>
@@ -50,14 +48,21 @@
             </div>
             <button id="example-button" class="example-button" type="button">ПОКАЗАТЬ ПРИМЕР</button>
           </div>
+          <label class="llm-option"><input id="use-llm" type="checkbox" checked> Отправить описания находок в LLM для пояснения</label>
           <p id="form-message" class="form-message" aria-live="polite"></p>
         </form>
       </section>
 
+      <div id="scan-wait" class="scan-wait" hidden>
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="./assets/scan-wait-still.jpg">
+          <img src="./assets/scan-wait.gif" width="320" height="180" alt="">
+        </picture>
+        <strong role="status">Скачиваем архив и запускаем статический анализ.</strong>
+      </div>
       <section id="result-section" class="results" aria-labelledby="result-title" hidden>
         <div class="report-monument" aria-hidden="true">
           <p>ДОСЬЕ НА ОБЪЕКТ</p>
-          <span>НАХОДКИ НЕ ПРЯЧУТСЯ В ТЕНИ</span>
         </div>
         <div class="section-heading result-heading">
           <div>
@@ -68,6 +73,7 @@
         </div>
 
         <div id="result-status" class="result-status" role="status"></div>
+        <p id="llm-status" class="llm-status" role="status"></p>
         <div id="summary-grid" class="summary-grid" aria-label="Сводка находок"></div>
         <div class="findings-layout">
           <div>
@@ -85,10 +91,21 @@
       </section>
     </main>
 
+    <dialog id="dossier" aria-labelledby="dossier-title">
+      <header class="dossier-bar">
+        <span>ДОСЬЕ</span>
+        <form method="dialog"><button class="dossier-close" aria-label="Закрыть досье" autofocus>×</button></form>
+      </header>
+      <section class="dossier-body">
+        <h2 id="dossier-title"></h2>
+        <dl id="dossier-details"></dl>
+      </section>
+    </dialog>
+
     <footer>
       <span>БЮРО КОНТРОЛЯ КОДА / ЛОКАЛЬНЫЙ ПОСТ</span>
       <span>НЕБО СЕРОЕ. JSON СТРУКТУРИРОВАН.</span>
     </footer>
-    <script src="/app.js"></script>
+    <script src="./app.js"></script>
   </body>
 </html>

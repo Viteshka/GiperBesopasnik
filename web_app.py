@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from github_repo import GithubRepositoryError, parse_github_repository, run_github_sast
+from llm import LlmError, analyze_report, error_analysis, error_to_report
 from report import build_report, make_error, serialize_report
 from sast import run_sast
 from semgrep_adapter import run_semgrep
@@ -60,7 +61,7 @@ def run_github_engines(repository, engine):
     return results
 
 
-def analyze_repository(repository_url, engine="builtin"):
+def analyze_repository(repository_url, engine="builtin", llm_requested=False):
     """Возвращает отчет для фронтенда; ошибки ввода остаются в стандартизированном JSON."""
     inputs = {"path": None, "github_repo": None, "url": None, "sast_engine": engine}
     plan = [{"stage": "github", "action": "Скачать ZIP публичного GitHub-репозитория."}]
@@ -70,6 +71,8 @@ def analyze_repository(repository_url, engine="builtin"):
         {"stage": "sast", "action": "Проверить Python-файлы без исполнения исходного кода."},
         {"stage": "report", "action": "Собрать результаты и ошибки в JSON-отчет."},
     ])
+    if llm_requested:
+        plan.insert(-1, {"stage": "llm", "action": "Запросить пояснения к найденным проблемам."})
     try:
         repository = parse_github_repository(repository_url)
     except GithubRepositoryError as error:
@@ -78,10 +81,23 @@ def analyze_repository(repository_url, engine="builtin"):
             plan,
             [],
             [make_error(error.code, error.message, "github", hint=error.hint)],
+            llm_requested=llm_requested,
         )
 
     inputs["github_repo"] = repository.source_url
-    return build_report(inputs, plan, run_github_engines(repository, engine))
+    results = run_github_engines(repository, engine)
+    report = build_report(inputs, plan, results, llm_requested=llm_requested)
+    if llm_requested:
+        try:
+            report["llm_analysis"] = analyze_report(report)
+        except Exception as exc:
+            # В браузер передаём только ошибки проекта, без служебных данных API.
+            error = exc if isinstance(exc, LlmError) else LlmError(
+                "LLM_INTERNAL_ERROR", "Ошибка при обработке запроса к модели."
+            )
+            report = build_report(inputs, plan, results, [error_to_report(error)], llm_requested=True)
+            report["llm_analysis"] = error_analysis(error)
+    return report
 
 
 class SecurityWebHandler(BaseHTTPRequestHandler):
@@ -128,7 +144,11 @@ class SecurityWebHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_ENGINE"})
             return
 
-        report = analyze_repository(repository_url, engine)
+        llm_requested = payload.get("llm", False)
+        if not isinstance(llm_requested, bool):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_LLM_OPTION"})
+            return
+        report = analyze_repository(repository_url, engine, llm_requested)
         report_id = REPORTS.save(report)
         self.send_json(HTTPStatus.OK, {
             "report": report,
