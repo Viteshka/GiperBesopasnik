@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-02T12:21:27.822381+00:00",
+  "tool": {
+    "name": "security-check",
+    "version": "0.3.0",
+    "llm_enabled": true
+  },
+  "input": {
+    "path": null,
+    "github_repo": "https://github.com/Viteshka/schedule",
+    "url": null
+  },
+  "plan": [
+    {
+      "stage": "github",
+      "action": "Скачать ZIP публичного GitHub-репозитория и проверить Python-файлы."
+    },
+    {
+      "stage": "llm",
+      "action": "Попросить LLM объяснить уже найденные проблемы."
+    },
+    {
+      "stage": "report",
+      "action": "Отсортировать находки по критичности и сформировать JSON."
+    }
+  ],
+  "stages": [
+    {
+      "name": "sast",
+      "checked": 16,
+      "status": "ok"
+    }
+  ],
+  "summary": {
+    "status": "partial",
+    "total_findings": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0,
+      "info": 0
+    },
+    "error_count": 1,
+    "files_checked": 16,
+    "urls_checked": 0
+  },
+  "findings": [
+    {
+      "rule_id": "SAST005",
+      "type": "sast",
+      "title": "Возможный запуск приложения с debug=True",
+      "severity": "medium",
+      "confidence": "medium",
+      "target": "https://github.com/Viteshka/schedule:app.py",
+      "line": 335,
+      "evidence": "app.run(..., debug=True)",
+      "description": "Отладочный режим может раскрыть внутренние данные приложения.",
+      "recommendation": "Проверьте назначение вызова и отключите отладку на рабочем сервере.",
+      "id": "F0001"
+    }
+  ],
+  "llm_analysis": {
+    "status": "error",
+    "model": null,
+    "items": [],
+    "error_code": "LLM_HTTP_REDIRECT"
+  },
+  "errors": [
+    {
+      "code": "LLM_HTTP_REDIRECT",
+      "message": "Сервис LLM перенаправляет запрос (HTTP 308).",
+      "stage": "llm",
+      "target": null,
+      "hint": "Укажите точный URL Chat Completions в OPENAI_BASE_URL; токен не отправляется на другой хост автоматически."
+    }
+  ]
+}
