@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#242625">
+    <title>Security Check — Контроль кода</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Security Check">
+        <span class="brand-mark">CFT</span>
+        <span>БЮРО//КОНТРОЛЯ<br>КОДА</span>
+      </a>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <figure class="signal-image">
+          <img src="./assets/concrete-audit-city.png" alt="Суровые бетонные здания под зимним серым небом">
+        </figure>
+        <div class="intro-copy">
+          <p class="eyebrow">БЮРО БЕЗОПАСНОСТИ / STATIC ANALYSIS</p>
+          <h1 id="page-title">КОД<br>ВЫСТОИТ<span class="signal-dot">?</span></h1>
+          <p class="lede">Пока город держится на бетоне, сервис держится на проверках. Вставьте ссылку на публичный GitHub-репозиторий — соберём отчёт без запуска исходников.</p>
+          <p class="hero-note">ЦФТ СЛЕДИТ ЗА ТОБОЙ</p>
+        </div>
+      </section>
+
+      <section class="scanner" aria-labelledby="scan-title">
+        <div class="section-heading">
+          <p class="eyebrow">01 / ПРИЁМ ОБЪЕКТА</p>
+          <h2 id="scan-title">ПРОПУСКНАЯ<br>КОДА</h2>
+        </div>
+
+        <form id="scan-form" novalidate>
+          <label for="repository-url">Ссылка на публичный GitHub-репозиторий</label>
+          <div class="input-row">
+            <input id="repository-url" name="repository-url" type="url" inputmode="url" placeholder="https://github.com/owner/repository" autocomplete="url" required>
+            <button class="primary-button" type="submit">ЗАПУСТИТЬ ПРОВЕРКУ</button>
+          </div>
+          <div class="form-footer">
+            <div class="engine-control" role="group" aria-label="Режим SAST">
+              <span class="control-label">ДВИЖОК ПРОВЕРКИ</span>
+              <button class="engine-option is-selected" type="button" data-engine="builtin" aria-pressed="true">BUILT-IN AST</button>
+              <button class="engine-option" type="button" data-engine="both" aria-pressed="false">AST + SEMGREP</button>
+            </div>
+            <button id="example-button" class="example-button" type="button">ПОКАЗАТЬ ПРИМЕР</button>
+          </div>
+          <label class="llm-option"><input id="use-agent" type="checkbox"> Агент: выбрать проверки через LLM и объяснить результаты</label>
+          <label class="llm-option"><input id="use-llm" type="checkbox" checked> Отправить описания находок в LLM для пояснения</label>
+          <p id="form-message" class="form-message" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <div id="scan-wait" class="scan-wait" hidden>
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="./assets/scan-wait-still.jpg">
+          <img src="./assets/scan-wait.gif" width="320" height="180" alt="">
+        </picture>
+        <strong role="status">Скачиваем архив и запускаем статический анализ.</strong>
+      </div>
+      <section id="result-section" class="results" aria-labelledby="result-title" hidden>
+        <div class="report-monument" aria-hidden="true">
+          <p>ДОСЬЕ НА ОБЪЕКТ</p>
+        </div>
+        <div class="section-heading result-heading">
+          <div>
+            <p class="eyebrow">02 / ДОСЬЕ ОБЪЕКТА</p>
+            <h2 id="result-title">ОТЧЁТ<br>ГОТОВ</h2>
+          </div>
+          <a id="download-report" class="download-button" href="#" download hidden>СКАЧАТЬ JSON</a>
+        </div>
+
+        <div id="result-status" class="result-status" role="status"></div>
+        <p id="planning-status" role="status"></p>
+        <p id="llm-status" class="llm-status" role="status"></p>
+        <div id="summary-grid" class="summary-grid" aria-label="Сводка находок"></div>
+        <div class="findings-layout">
+          <div>
+            <h3>НАХОДКИ</h3>
+            <div id="findings-list" class="findings-list"></div>
+          </div>
+          <aside class="analysis-notes">
+            <p class="eyebrow">SCOPE</p>
+            <p>Проверка не исполняет код из репозитория. Только публичные GitHub-репозитории — без лишнего героизма.</p>
+            <p class="eyebrow">SIGNAL</p>
+            <p id="scan-meta">Ожидание результата.</p>
+          </aside>
+        </div>
+        <div id="errors-block" class="errors-block" hidden></div>
+      </section>
+    </main>
+
+    <dialog id="dossier" aria-labelledby="dossier-title">
+      <header class="dossier-bar">
+        <span>ДОСЬЕ</span>
+        <form method="dialog"><button class="dossier-close" aria-label="Закрыть досье" autofocus>×</button></form>
+      </header>
+      <section class="dossier-body">
+        <h2 id="dossier-title"></h2>
+        <dl id="dossier-details"></dl>
+      </section>
+    </dialog>
+
+    <footer>
+      <span>БЮРО КОНТРОЛЯ КОДА / ЛОКАЛЬНЫЙ ПОСТ</span>
+      <span>НЕБО СЕРОЕ. JSON СТРУКТУРИРОВАН.</span>
+    </footer>
+    <script src="./app.js"></script>
+  </body>
+</html>
