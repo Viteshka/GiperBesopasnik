@@ -154,6 +154,31 @@ document.querySelector("#example-button").addEventListener("click", () => {
   setMessage("Пример подставлен. Запустите проверку, когда будете готовы.");
 });
 
+const pagesMode = location.hostname.endsWith(".github.io");
+let previousDownload;
+if (pagesMode) {
+  for (const control of document.querySelectorAll('#use-llm, #use-agent, [data-engine="both"]')) {
+    control.disabled = true;
+    control.checked = false;
+  }
+  document.querySelector(".llm-option").before(textNode("p", "На GitHub Pages работает встроенный AST в браузере. Semgrep и LLM доступны в локальной версии."));
+}
+
+async function browserAnalysis(url) {
+  const worker = new Worker("./pages-worker.js");
+  try {
+    const report = await new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.report);
+      worker.onerror = () => reject(new Error("Не удалось запустить анализатор в браузере."));
+      worker.postMessage(url);
+    });
+    if (previousDownload) URL.revokeObjectURL(previousDownload);
+    previousDownload = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type:"application/json"}));
+    downloadLink.download = "security-report.json";
+    return {report, download_url: previousDownload};
+  } finally { worker.terminate(); }
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const repositoryUrl = repositoryInput.value.trim();
@@ -170,13 +195,18 @@ form.addEventListener("submit", async (event) => {
   submitButton.textContent = "ПРОВЕРЯЕМ...";
   setMessage("");
   try {
-    const response = await fetch("/api/analyze", {
+    let payload;
+    if (pagesMode) {
+      payload = await browserAnalysis(repositoryUrl);
+    } else {
+      const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked }),
     });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "REQUEST_FAILED");
+      payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "REQUEST_FAILED");
+    }
     waitPanel.hidden = true;
     renderReport(payload.report, payload.download_url);
     setMessage("Отчёт сформирован. JSON доступен для скачивания.");
