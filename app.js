@@ -131,7 +131,7 @@ function renderReport(report, downloadUrl) {
   document.querySelector("#llm-status").textContent = `API нейросети — ${apiStatus}`;
   renderFindings(report.findings, new Map(analysis.items.map(item => [item.finding_id, item])));
   renderErrors(report.errors);
-  scanMeta.textContent = `Режим: ${report.input.sast_engine.toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;
+  scanMeta.textContent = `Режим: ${(report.input.sast_engine || "SAST").toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;
   downloadLink.href = downloadUrl;
   downloadLink.hidden = false;
   resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -156,12 +156,36 @@ document.querySelector("#example-button").addEventListener("click", () => {
 
 const pagesMode = location.hostname.endsWith(".github.io");
 let previousDownload;
+const reportFile = document.querySelector("#report-file");
+document.querySelector("#open-report").onclick = () => reportFile.click();
+reportFile.onchange = async () => {
+  const file = reportFile.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const report = JSON.parse(await file.text());
+    if (report.schema_version !== "1.0") throw new Error();
+    renderReport(report, url);
+    if (previousDownload) URL.revokeObjectURL(previousDownload);
+    previousDownload = url;
+    downloadLink.download = "security-report.json";
+    setMessage("Отчёт открыт из файла.");
+  } catch {
+    URL.revokeObjectURL(url);
+    resultSection.hidden = true;
+    setMessage("Выберите JSON-отчёт security-check версии 1.0.", true);
+  } finally {
+    reportFile.value = "";
+  }
+};
 if (pagesMode) {
   for (const control of document.querySelectorAll('#use-llm, #use-agent, [data-engine="both"]')) {
     control.disabled = true;
     control.checked = false;
   }
-  document.querySelector(".llm-option").before(textNode("p", "На GitHub Pages работает встроенный AST в браузере. Semgrep и LLM доступны в локальной версии."));
+  const actions = textNode("a", "Запустить AST + Semgrep с пояснениями LLM в GitHub Actions");
+  actions.href = "https://github.com/Viteshka/GiperBesopasnik/actions/workflows/scan.yml";
+  document.querySelector(".llm-option").before(actions);
 }
 
 async function browserAnalysis(url) {
