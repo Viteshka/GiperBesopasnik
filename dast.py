@@ -2,6 +2,7 @@
 
 import http.client
 import math
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -47,6 +48,15 @@ def check_headers(url, headers):
         add("DAST002", "Отсутствует HSTS", "low", "Strict-Transport-Security: <missing>",
             "HTTPS-ответ не содержит политику обязательного HTTPS для браузера.",
             "После настройки HTTPS добавьте подходящий Strict-Transport-Security.")
+    else:
+        directives = headers["Strict-Transport-Security"].split(";")
+        ages = [part.strip() for part in directives
+                if part.partition("=")[0].strip().lower() == "max-age"]
+        age = re.fullmatch(r'max-age\s*=\s*(?:"([0-9]+)"|([0-9]+))', ages[0], re.I) if len(ages) == 1 else None
+        if not age or not (age.group(1) or age.group(2)).strip("0"):
+            add("DAST006", "HSTS отключён или срок действия задан неверно", "low",
+                "HSTS: max-age", "Для включения HSTS нужен один положительный срок действия.",
+                "Укажите max-age в секундах и проверьте политику HTTPS.")
 
     if headers.get("X-Content-Type-Options", "").strip().lower() != "nosniff":
         add("DAST003", "Не задан X-Content-Type-Options: nosniff", "low",
@@ -62,6 +72,35 @@ def check_headers(url, headers):
                 "Content-Security-Policy: <missing>",
                 "Страница не задает HTTP-политику ограничения загружаемых ресурсов.",
                 "Разработайте Content-Security-Policy с учетом ресурсов приложения.")
+        policies = headers.get("Content-Security-Policy", "").lower().split(";")
+        ancestors = next((p.split()[1:] for p in policies
+                          if p.split()[:1] == ["frame-ancestors"]), None)
+        protected = (bool(ancestors) and "*" not in ancestors if ancestors is not None
+                     else headers.get("X-Frame-Options", "").strip().upper() in {"DENY", "SAMEORIGIN"})
+        if not protected:
+            add("DAST007", "Проверьте разрешение на встраивание страницы", "low",
+                "frame-ancestors / X-Frame-Options", "HTML-ответ не задаёт явного ограничения на сайты, которые могут встроить страницу.",
+                "Если встраивание не требуется, задайте frame-ancestors 'none' в CSP.")
+
+    # Каждый Set-Cookie обрабатываем отдельно. В отчёт попадают только имена атрибутов.
+    cookies = (headers.get_all("Set-Cookie", []) if hasattr(headers, "get_all")
+               else [headers.get("Set-Cookie", "")])
+    for index, cookie in enumerate(cookies, 1):
+        pair, *attributes = cookie.split(";")
+        if "=" not in pair:
+            continue
+        flags = {}
+        for attribute in attributes:
+            key, _, value = attribute.strip().partition("=")
+            flags[key.lower()] = value.strip().lower()
+        missing = [key for key in ("Secure", "HttpOnly") if key.lower() not in flags]
+        if flags.get("samesite") not in {"strict", "lax", "none"}:
+            missing.append("SameSite")
+        if missing:
+            add("DAST005", "Проверьте атрибуты cookie", "low",
+                f"Set-Cookie #{index}: {', '.join(missing)}",
+                "У cookie отсутствуют или некорректны перечисленные атрибуты.",
+                "Для сеансовых cookie используйте Secure и HttpOnly. Выберите SameSite с учётом сценария входа.")
     return findings
 
 

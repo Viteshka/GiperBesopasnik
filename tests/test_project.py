@@ -130,7 +130,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json" if self.path == "/json" else "text/html")
             if self.path == "/protected":
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", "default-src 'self'")
+                self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'self'")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -156,7 +156,7 @@ class DastTests(unittest.TestCase):
         result = run_dast(self.url + "/html")
         self.assertEqual(result.errors, [])
         self.assertEqual(result.checked, 1)
-        self.assertEqual({f["rule_id"] for f in result.findings}, {"DAST001", "DAST003", "DAST004"})
+        self.assertEqual({f["rule_id"] for f in result.findings}, {"DAST001", "DAST003", "DAST004", "DAST007"})
 
     def test_json_response_does_not_require_csp(self):
         result = run_dast(self.url + "/json")
@@ -198,9 +198,21 @@ class DastTests(unittest.TestCase):
         headers["Content-Type"] = "text/html"
         headers["X-Content-Type-Options"] = "nosniff"
         headers["Content-Security-Policy"] = "default-src 'self'"
+        headers["X-Frame-Options"] = "DENY"
         self.assertEqual([f["rule_id"] for f in check_headers("https://example.test", headers)], ["DAST002"])
         headers["Strict-Transport-Security"] = "max-age=31536000"
         self.assertEqual(check_headers("https://example.test", headers), [])
+
+    def test_cookie_values_stay_private_and_disabled_hsts_is_reported(self):
+        headers = Message()
+        headers["Set-Cookie"] = "first=private-value; Secure; HttpOnly; SameSite=Lax"
+        headers["Set-Cookie"] = "second=private-value; Secure"
+        headers["Strict-Transport-Security"] = "max-age=0"
+        findings = check_headers("https://example.test", headers)
+        cookies = [item["evidence"] for item in findings if item["rule_id"] == "DAST005"]
+        self.assertEqual(cookies, ["Set-Cookie #2: HttpOnly, SameSite"])
+        self.assertNotIn("private-value", str(findings))
+        self.assertIn("DAST006", [item["rule_id"] for item in findings])
 
     def test_invalid_urls_are_rejected(self):
         for url in ["file:///a", "http://", "http://localhost:wrong", "https://user:secret@host/",
