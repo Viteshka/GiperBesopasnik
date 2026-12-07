@@ -1,0 +1,46 @@
+name: Проверка репозитория
+on:
+  workflow_dispatch:
+    inputs:
+      repository_url:
+        description: HTTPS-ссылка на публичный GitHub-репозиторий
+        required: true
+        type: string
+      explain:
+        description: Получить пояснения от LLM
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install semgrep==1.186.0
+      - name: Проверить исходники
+        env:
+          REPOSITORY_URL: ${{ inputs.repository_url }}
+          EXPLAIN: ${{ inputs.explain }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+        run: |
+          options=()
+          if [[ "$EXPLAIN" == "true" ]]; then options+=(--llm); fi
+          python main.py --github-repo "$REPOSITORY_URL" --sast-engine both "${options[@]}" --output security-report.json > /dev/null
+      - name: Сохранить JSON, включая частичный отчёт
+        if: ${{ !cancelled() && hashFiles('security-report.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: security-report.json
+          retention-days: 7
