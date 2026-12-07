@@ -11,9 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from github_repo import GithubRepositoryError, parse_github_repository, run_github_sast
+from github_repo import GithubRepositoryError, parse_github_repository, run_github_scanners
 from llm import LlmError, analyze_report, error_analysis, error_to_report
 from report import build_report, make_error, serialize_report
+from planner import available_tools, propose_plan
 from sast import run_sast
 from semgrep_adapter import run_semgrep
 
@@ -50,19 +51,18 @@ REPORTS = ReportStore()
 
 
 def run_github_engines(repository, engine):
-    """Разрешает только явно поддерживаемые SAST-движки для веб-интерфейса."""
-    results = [run_github_sast(repository, 30, scanner=run_sast)]
+    """Run both engines against one temporary source tree."""
+    scanners = [run_sast]
     if engine == "both":
-        results.append(run_github_sast(
-            repository,
-            30,
-            scanner=lambda path: run_semgrep(path, "auto"),
-        ))
-    return results
+        scanners.append(lambda path: run_semgrep(path, "auto"))
+    return run_github_scanners(repository, 30, scanners)
 
 
-def analyze_repository(repository_url, engine="builtin", llm_requested=False):
+def analyze_repository(repository_url, engine="builtin", llm_requested=False, agent=False):
     """Возвращает отчет для фронтенда; ошибки ввода остаются в стандартизированном JSON."""
+    llm_requested = llm_requested or agent
+    planning = None
+    extra_errors = []
     inputs = {"path": None, "github_repo": None, "url": None, "sast_engine": engine}
     plan = [{"stage": "github", "action": "Скачать ZIP публичного GitHub-репозитория."}]
     if engine == "both":
@@ -85,8 +85,20 @@ def analyze_repository(repository_url, engine="builtin", llm_requested=False):
         )
 
     inputs["github_repo"] = repository.source_url
-    results = run_github_engines(repository, engine)
-    report = build_report(inputs, plan, results, llm_requested=llm_requested)
+    if agent:
+        allowed = available_tools(True, False, engine)
+        try:
+            planning = propose_plan(allowed)
+        except LlmError as error:
+            extra_errors.append(error_to_report(error))
+            planning = {"status": "fallback", "error_code": error.code,
+                        "steps": [{"tool": tool, "reason": "Базовый план при ошибке LLM"} for tool in allowed]}
+        plan = planning["steps"]
+        registry = {"sast": run_sast, "semgrep": lambda path: run_semgrep(path, "auto")}
+        results = run_github_scanners(repository, 30, [registry[step["tool"]] for step in plan])
+    else:
+        results = run_github_engines(repository, engine)
+    report = build_report(inputs, plan, results, extra_errors, llm_requested=llm_requested)
     if llm_requested:
         try:
             report["llm_analysis"] = analyze_report(report)
@@ -95,8 +107,10 @@ def analyze_repository(repository_url, engine="builtin", llm_requested=False):
             error = exc if isinstance(exc, LlmError) else LlmError(
                 "LLM_INTERNAL_ERROR", "Ошибка при обработке запроса к модели."
             )
-            report = build_report(inputs, plan, results, [error_to_report(error)], llm_requested=True)
+            report = build_report(inputs, plan, results, [*extra_errors, error_to_report(error)], llm_requested=True)
             report["llm_analysis"] = error_analysis(error)
+    if planning is not None:
+        report["planning"] = planning
     return report
 
 
@@ -140,7 +154,7 @@ class SecurityWebHandler(BaseHTTPRequestHandler):
         if not isinstance(repository_url, str) or len(repository_url) > 500:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_REPOSITORY_URL"})
             return
-        if engine not in {"builtin", "both"}:
+        if not isinstance(engine, str) or engine not in {"builtin", "both"}:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_ENGINE"})
             return
 
@@ -148,7 +162,11 @@ class SecurityWebHandler(BaseHTTPRequestHandler):
         if not isinstance(llm_requested, bool):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_LLM_OPTION"})
             return
-        report = analyze_repository(repository_url, engine, llm_requested)
+        agent = payload.get("agent", False)
+        if not isinstance(agent, bool):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_AGENT_OPTION"})
+            return
+        report = analyze_repository(repository_url, engine, llm_requested, agent)
         report_id = REPORTS.save(report)
         self.send_json(HTTPStatus.OK, {
             "report": report,

@@ -143,6 +143,7 @@ def run_sast(target):
             tree = ast.parse(source, filename=str(path))
             result.findings.extend(scan_tree(tree, str(path)))
             result.checked += 1
+            result.checked_files.append(os.path.normcase(str(path.resolve())))
         except SyntaxError as error:
             # Текст исключения SyntaxError может включать исходную строку с паролем.
             result.errors.append(make_error("PYTHON_SYNTAX_ERROR", "Не удалось разобрать синтаксис Python.",

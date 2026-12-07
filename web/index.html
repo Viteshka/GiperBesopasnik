@@ -48,6 +48,7 @@
             </div>
             <button id="example-button" class="example-button" type="button">ПОКАЗАТЬ ПРИМЕР</button>
           </div>
+          <label class="llm-option"><input id="use-agent" type="checkbox"> Агент: выбрать проверки через LLM и объяснить результаты</label>
           <label class="llm-option"><input id="use-llm" type="checkbox" checked> Отправить описания находок в LLM для пояснения</label>
           <p id="form-message" class="form-message" aria-live="polite"></p>
         </form>
@@ -73,6 +74,7 @@
         </div>
 
         <div id="result-status" class="result-status" role="status"></div>
+        <p id="planning-status" role="status"></p>
         <p id="llm-status" class="llm-status" role="status"></p>
         <div id="summary-grid" class="summary-grid" aria-label="Сводка находок"></div>
         <div class="findings-layout">

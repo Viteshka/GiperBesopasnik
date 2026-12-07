@@ -1,6 +1,8 @@
 """Загрузка публичного GitHub-репозитория во временную папку для SAST."""
 
 import io
+import hashlib
+import time
 import re
 import socket
 import stat
@@ -158,7 +160,8 @@ def extract_archive(content, destination):
 def replace_temp_targets(result, source_root, repository):
     """Не раскрывает случайный путь временной папки в JSON-отчете."""
     source_root = Path(source_root).resolve()
-    for item in [*result.findings, *result.errors]:
+    file_items = [{"target": path} for path in result.checked_files]
+    for item in [*result.findings, *result.errors, *file_items]:
         target = item.get("target")
         if not target:
             continue
@@ -171,23 +174,37 @@ def replace_temp_targets(result, source_root, repository):
             f"{repository.source_url}:{relative_path.as_posix()}"
         )
 
+    result.checked_files = [item["target"] for item in file_items]
 
-def run_github_sast(repository, timeout, scanner=run_sast, opener=urlopen):
+
+def run_github_scanners(repository, timeout, scanners, opener=urlopen):
     """Скачивает публичный репозиторий, запускает переданный SAST и удаляет копию после проверки."""
     try:
         with tempfile.TemporaryDirectory(prefix="security-check-github-") as folder:
             archive = download_archive(repository, timeout, opener)
             source_root = extract_archive(archive, folder)
-            result = scanner(source_root)
-            replace_temp_targets(result, source_root, repository)
-            return result
+            with zipfile.ZipFile(io.BytesIO(archive)) as archive_info:
+                comment = archive_info.comment.decode("ascii", errors="replace").strip()
+            commit_sha = comment.lower() if re.fullmatch(r"[0-9a-fA-F]{40}", comment) else None
+            results = []
+            for scanner in scanners:
+                started = time.monotonic()
+                result = scanner(source_root)
+                result.metadata["duration_seconds"] = round(time.monotonic() - started, 6)
+                result.metadata["archive_sha256"] = hashlib.sha256(archive).hexdigest()
+                result.metadata["repository_url"] = repository.source_url
+                result.metadata["commit_sha"] = commit_sha
+                result.metadata["commit_source"] = "zip_comment" if commit_sha else None
+                replace_temp_targets(result, source_root, repository)
+                results.append(result)
+            return results
     except GithubRepositoryError as error:
-        return ScanResult(
+        return [ScanResult(
             "sast",
             errors=[make_error(error.code, error.message, "github", repository.source_url, error.hint)],
-        )
+        )]
     except OSError:
-        return ScanResult(
+        return [ScanResult(
             "sast",
             errors=[make_error(
                 "GITHUB_DOWNLOAD_ERROR",
@@ -196,4 +213,9 @@ def run_github_sast(repository, timeout, scanner=run_sast, opener=urlopen):
                 repository.source_url,
                 "Проверьте доступ к временной папке и повторите запуск.",
             )],
-        )
+        )]
+
+
+def run_github_sast(repository, timeout, scanner=run_sast, opener=urlopen):
+    """Backward-compatible single-scanner entry point."""
+    return run_github_scanners(repository, timeout, [scanner], opener)[0]

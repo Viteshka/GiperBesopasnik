@@ -1,6 +1,7 @@
 """Адаптер Semgrep CLI: безопасно запускает инструмент и нормализует его JSON."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -100,7 +101,15 @@ def parse_semgrep_report(raw_output, checked):
             "semgrep",
         )])
 
-    result = ScanResult("semgrep", checked=checked)
+    result = ScanResult("semgrep")
+    paths = report.get("paths")
+    scanned = paths.get("scanned") if isinstance(paths, dict) else None
+    if not isinstance(scanned, list) or any(not isinstance(p, str) or not p for p in scanned):
+        result.errors.append(make_error(
+            "SEMGREP_PATHS_INVALID", "Semgrep did not provide a valid paths.scanned list.", "semgrep"))
+    else:
+        result.checked_files = sorted({os.path.normcase(str(Path(p).resolve())) for p in scanned})
+        result.checked = len(result.checked_files)
     for item in findings:
         if not isinstance(item, dict):
             result.errors.append(make_error(
@@ -125,6 +134,7 @@ def parse_semgrep_report(raw_output, checked):
             line,
             normalize_confidence(extra),
         ))
+        result.findings[-1]["source"] = "semgrep"
 
     errors = report.get("errors", [])
     if not isinstance(errors, list):

@@ -6,9 +6,10 @@ import sys
 from pathlib import Path
 
 from dast import run_dast, validate_url
-from github_repo import GithubRepositoryError, parse_github_repository, run_github_sast
+from github_repo import GithubRepositoryError, parse_github_repository, run_github_scanners
 from llm import LlmError, analyze_report, error_analysis, error_to_report
 from report import build_report, make_error, serialize_report, write_report
+from planner import available_tools, propose_plan
 from sast import run_sast
 from semgrep_adapter import run_semgrep
 
@@ -42,6 +43,8 @@ def parse_args(argv=None):
     parser.add_argument("--output", help="Путь к JSON-отчету, например report.json")
     parser.add_argument("--timeout", type=float, default=5.0, help="Сетевой таймаут: 0 < значение <= 60")
     parser.add_argument("--llm", action="store_true", help="Объяснить найденные проблемы через LLM")
+    parser.add_argument("--plan-only", action="store_true", help="Получить проверенный LLM-план без запуска сканеров")
+    parser.add_argument("--agent", action="store_true", help="Составить и исполнить LLM-план, затем объяснить находки")
     args = parser.parse_args(argv)
     if not args.path and not args.url and not args.github_repo:
         raise ArgumentError("Передайте --path, --github-repo и/или --url.")
@@ -87,41 +90,77 @@ def run_sast_engines(target, args):
 
 
 def run_github_sast_engines(repository, args):
-    """Один архив распаковывается на время каждого изолированного запуска SAST."""
-    results = []
+    """Run selected engines against the same downloaded snapshot."""
+    scanners = []
     if args.sast_engine in {"builtin", "both"}:
-        results.append(run_github_sast(repository, args.timeout, scanner=run_sast))
+        scanners.append(run_sast)
     if args.sast_engine in {"semgrep", "both"}:
-        results.append(run_github_sast(
-            repository,
-            args.timeout,
-            scanner=lambda path: run_semgrep(path, args.semgrep_config),
-        ))
-    return results
+        scanners.append(lambda path: run_semgrep(path, args.semgrep_config))
+    return run_github_scanners(repository, args.timeout, scanners)
 
 
 def main(argv=None):
     inputs = {"path": None, "github_repo": None, "url": None}
     plan, results, errors = [], [], []
     output = None
+    planning = None
     llm_requested = False
     llm_analysis = {"status": "not_requested", "model": None, "items": []}
     try:
         args = parse_args(argv)
         output = args.output
-        llm_requested = args.llm
+        llm_requested = args.llm or args.agent
         # Некорректный URL может содержать пароль, поэтому не копируем его в отчет.
         inputs = {
             "path": args.path,
             "github_repo": args.github_repo.source_url if args.github_repo else None,
             "url": args.url if args.url and validate_url(args.url) else None,
         }
-        plan = build_plan(args)
-        if args.path:
+        if args.plan_only:
+            allowed = available_tools(bool(args.path or args.github_repo), bool(args.url and validate_url(args.url)), args.sast_engine)
+            if not allowed:
+                raise ArgumentError("Нет доступных инструментов для указанных входных данных.")
+            try:
+                proposed = propose_plan(allowed)
+                report = build_report(inputs, proposed["steps"], [])
+                report["planning"] = proposed
+            except LlmError as error:
+                report = build_report(inputs, [], [], [error_to_report(error)])
+                report["planning"] = {"status": "error", "error_code": error.code}
+            if output:
+                write_report(report, output)
+            sys.stdout.write(serialize_report(report))
+            return 0 if report["planning"]["status"] == "ok" else 2
+        if args.agent:
+            allowed = available_tools(bool(args.path or args.github_repo), bool(args.url and validate_url(args.url)), args.sast_engine)
+            if not allowed:
+                raise ArgumentError("Нет доступных инструментов для плана.")
+            try:
+                planning = propose_plan(allowed)
+            except LlmError as error:
+                errors.append(error_to_report(error))
+                planning = {"status": "fallback", "error_code": error.code,
+                            "steps": [{"tool": tool, "reason": "Базовый план при ошибке LLM"} for tool in allowed]}
+            plan = planning["steps"]
+            scanners = []
+            for step in plan:
+                if step["tool"] == "sast":
+                    scanners.append(run_sast)
+                elif step["tool"] == "semgrep":
+                    scanners.append(lambda path: run_semgrep(path, args.semgrep_config))
+            if args.path:
+                results.extend(scanner(args.path) for scanner in scanners)
+            if args.github_repo and scanners:
+                results.extend(run_github_scanners(args.github_repo, args.timeout, scanners))
+            if any(step["tool"] == "dast" for step in plan):
+                results.append(run_dast(args.url, args.timeout))
+        else:
+            plan = build_plan(args)
+        if args.path and not args.agent:
             results.extend(run_sast_engines(args.path, args))
-        if args.github_repo:
+        if args.github_repo and not args.agent:
             results.extend(run_github_sast_engines(args.github_repo, args))
-        if args.url:
+        if args.url and not args.agent:
             results.append(run_dast(args.url, args.timeout))
     except ArgumentError as error:
         errors.append(make_error("INVALID_ARGUMENTS", str(error), "cli", hint="Справка: python main.py --help"))
@@ -145,6 +184,8 @@ def main(argv=None):
             llm_analysis = error_analysis(error)
         report = build_report(inputs, plan, results, errors, llm_requested=True)
         report["llm_analysis"] = llm_analysis
+    if planning is not None:
+        report["planning"] = planning
     if output:
         try:
             write_report(report, output)

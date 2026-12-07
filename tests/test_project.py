@@ -340,6 +340,7 @@ class SemgrepTests(unittest.TestCase):
     def test_semgrep_json_is_normalized_without_source_fragment(self):
         source = ROOT / "examples" / "demo_source.py"
         tool_report = {
+            "paths": {"scanned": [str(source)]},
             "results": [{
                 "check_id": "python.lang.security.audit.eval-detected",
                 "path": str(source),
@@ -406,7 +407,7 @@ class WebAppTests(unittest.TestCase):
             "severity": "medium", "confidence": "high", "target": "app.py",
             "line": 3, "evidence": "test", "description": "Test description",
             "recommendation": "Test recommendation",
-        }], checked=1)
+        }], checked=1, checked_files=["app.py"])
         with patch("web_app.run_github_engines", return_value=[result]):
             report = analyze_repository("https://github.com/example/project", "builtin")
         self.assertEqual(report["input"]["github_repo"], "https://github.com/example/project")

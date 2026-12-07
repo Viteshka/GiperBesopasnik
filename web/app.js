@@ -113,6 +113,9 @@ function renderReport(report, downloadUrl) {
   resultStatus.className = `result-status status-${status}`;
   resultStatus.textContent = `${status.toUpperCase()} / ${report.summary.total_findings} НАХОДОК / ${report.summary.files_checked} ФАЙЛОВ ПРОВЕРЕНО`;
   renderSummary(report.summary);
+  document.querySelector("#planning-status").textContent = report.planning
+    ? `План: ${report.planning.status} — ${report.planning.steps.map(step => step.tool).join(" → ")}`
+    : "План: фиксированные проверки";
   const analysis = report.llm_analysis;
   const apiError = report.errors.find(error => error.stage === "llm");
   let apiStatus = "Запрос отключён.";
@@ -170,7 +173,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked }),
+      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked }),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "REQUEST_FAILED");

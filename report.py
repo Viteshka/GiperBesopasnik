@@ -36,6 +36,8 @@ class ScanResult:
     findings: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     checked: int = 0
+    checked_files: list = field(default_factory=list)
+    metadata: dict = field(default_factory=dict)
 
 
 def result_status(errors, checked):
@@ -64,7 +66,7 @@ def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
         "plan": plan,
         "stages": [
             {"name": result.stage, "checked": result.checked,
-             "status": result_status(result.errors, result.checked)}
+             "status": result_status(result.errors, result.checked), "metadata": result.metadata}
             for result in results
         ],
         "summary": {
@@ -75,7 +77,7 @@ def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
                 for severity in SEVERITIES
             },
             "error_count": len(errors),
-            "files_checked": sum(r.checked for r in results if r.stage in {"sast", "semgrep"}),
+            "files_checked": len({path for r in results for path in r.checked_files}),
             "urls_checked": sum(r.checked for r in results if r.stage == "dast"),
         },
         "findings": findings,
