@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!main.py
+!sast.py
+!dast.py
+!report.py
+!github_repo.py
+!semgrep_adapter.py
+!llm.py
+!list_models.py
+!web_app.py
+!web/
+!web/**
+!examples/
+!examples/**
+!planner.py

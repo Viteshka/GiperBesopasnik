@@ -7,6 +7,12 @@ config.local.ps1
 config.local.env
 /report.json
 /reports/
+/check_*.json
+/report_*.json
+/github_report*.json
+/tmp/
+.pytest_cache/
+/PROJECT_CONTEXT.txt
 
 /.obsidian/
 /obsidian/
