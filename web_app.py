@@ -3,6 +3,7 @@
 import argparse
 import json
 import mimetypes
+import os
 import threading
 import uuid
 from collections import OrderedDict
@@ -219,7 +220,8 @@ class SecurityWebHandler(BaseHTTPRequestHandler):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Локальный веб-интерфейс security-check")
     parser.add_argument("--host", default=HOST, help="Адрес сервера, по умолчанию 127.0.0.1")
-    parser.add_argument("--port", type=int, default=PORT, help="Порт сервера, по умолчанию 8000")
+    parser.add_argument("--port", type=int, default=os.environ.get("PORT", PORT),
+                        help="Порт сервера (переменная PORT или 8000)")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port должен быть от 1 до 65535")
