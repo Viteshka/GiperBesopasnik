@@ -1,0 +1,19 @@
+env:
+  contexts:
+    - name: local-demo
+      urls:
+        - http://127.0.0.1:8765
+jobs:
+  - type: requestor
+    requests:
+      - url: http://127.0.0.1:8765/
+        method: GET
+        responseCode: 200
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: zap.json

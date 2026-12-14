@@ -1,0 +1,43 @@
+name: Учебная проверка ZAP
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/zap-demo.yml'
+      - 'examples/zap-demo.yaml'
+      - 'zap_report.py'
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Подготовить локальную страницу и каталог отчётов
+        run: |
+          mkdir fixture reports
+          echo '<html><title>ZAP demo</title><p>Local test page</p></html>' > fixture/index.html
+          chmod 777 reports
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory fixture > /tmp/fixture.log 2>&1 &
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8765/ >/dev/null
+      - name: Получить страницу и выполнить пассивный анализ
+        run: |
+          docker run --rm --network host -v "$PWD/examples/zap-demo.yaml:/plan.yaml:ro" -v "$PWD/reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap.sh -cmd -autorun /plan.yaml
+      - name: Проверить импорт реального экспорта
+        run: |
+          python3 main.py --zap-report reports/zap.json --output reports/security-report.json >/dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("reports/security-report.json").read_text())
+          assert report["summary"]["status"] == "ok"
+          assert any(f["rule_id"].startswith("ZAP-") for f in report["findings"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-demo-reports
+          path: reports/*.json

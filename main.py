@@ -12,6 +12,7 @@ from report import build_report, make_error, serialize_report, write_report
 from planner import available_tools, propose_plan
 from sast import run_sast
 from semgrep_adapter import run_semgrep
+from zap_report import read_zap_report
 
 
 class ArgumentError(Exception):
@@ -29,6 +30,7 @@ def parse_args(argv=None):
     parser.add_argument("--path", help="Python-файл или папка с исходным кодом")
     parser.add_argument("--github-repo", help="HTTPS-ссылка на публичный GitHub-репозиторий")
     parser.add_argument("--url", help="HTTP/HTTPS адрес тестового приложения")
+    parser.add_argument("--zap-report", help="Стандартный JSON-отчёт OWASP ZAP")
     parser.add_argument(
         "--sast-engine",
         choices=("builtin", "semgrep", "both"),
@@ -46,8 +48,10 @@ def parse_args(argv=None):
     parser.add_argument("--plan-only", action="store_true", help="Получить проверенный LLM-план без запуска сканеров")
     parser.add_argument("--agent", action="store_true", help="Составить и исполнить LLM-план, затем объяснить находки")
     args = parser.parse_args(argv)
-    if not args.path and not args.url and not args.github_repo:
-        raise ArgumentError("Передайте --path, --github-repo и/или --url.")
+    if args.zap_report and (args.agent or args.plan_only):
+        raise ArgumentError("Импорт ZAP доступен в режиме фиксированных проверок.")
+    if not any((args.path, args.url, args.github_repo, args.zap_report)):
+        raise ArgumentError("Передайте --path, --github-repo, --url или --zap-report.")
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= 60:
         raise ArgumentError("--timeout должен быть больше 0 и не больше 60 секунд.")
     if args.output and Path(args.output).suffix.lower() != ".json":
@@ -64,6 +68,8 @@ def parse_args(argv=None):
 
 def build_plan(args):
     plan = []
+    if args.zap_report:
+        plan.append({"stage": "zap", "action": "Импортировать предупреждения из отчёта OWASP ZAP."})
     if args.path:
         if args.sast_engine in {"builtin", "both"}:
             plan.append({"stage": "sast", "action": "Проверить Python-файлы по пяти AST-правилам."})
@@ -162,6 +168,8 @@ def main(argv=None):
             results.extend(run_github_sast_engines(args.github_repo, args))
         if args.url and not args.agent:
             results.append(run_dast(args.url, args.timeout))
+        if args.zap_report:
+            results.append(read_zap_report(args.zap_report))
     except ArgumentError as error:
         errors.append(make_error("INVALID_ARGUMENTS", str(error), "cli", hint="Справка: python main.py --help"))
     except KeyboardInterrupt:
