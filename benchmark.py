@@ -7,7 +7,7 @@ from sast import run_sast
 from dast import run_dast
 
 EXPECTED = {
-    "training": {"SAST001", "SAST004", "DAST001", "DAST003", "DAST004"},
+    "training": {"SAST001", "SAST004", "DAST001", "DAST003", "DAST004", "DAST007"},
     "validation": {"SAST002", "SAST005", "DAST001"},
 }
 
@@ -28,7 +28,7 @@ def run_suite():
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
                 if protected:
-                    self.send_header("Content-Security-Policy", "default-src 'none'")
+                    self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
                     self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 self.wfile.write(b"<html><title>Local fixture</title></html>")

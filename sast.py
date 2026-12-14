@@ -101,9 +101,9 @@ def scan_tree(tree, target):
                 add(node, "SAST003", "Десериализация pickle", "high", f"{name}(...)",
                     "Обработка недоверенного pickle может выполнить произвольный код.",
                     "Для недоверенных данных используйте JSON и проверяйте структуру данных.")
-            if name.endswith(".run") and has_true_keyword(node, "debug"):
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "run" and has_true_keyword(node, "debug"):
                 add(node, "SAST005", "Возможный запуск приложения с debug=True", "medium",
-                    f"{name}(..., debug=True)", "Отладочный режим может раскрыть внутренние данные приложения.",
+                    f"{name or '…​.run'}(..., debug=True)", "Отладочный режим может раскрыть внутренние данные приложения.",
                     "Проверьте назначение вызова и отключите отладку на рабочем сервере.")
 
         if isinstance(node, (ast.Assign, ast.AnnAssign)):

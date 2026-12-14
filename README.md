@@ -315,3 +315,7 @@ docker run --rm giperbesopasnik python main.py --path examples/demo_source.py
 Сценарий запускает локальную страницу и выполняет пассивный анализ её HTTP-ответа.
 В архиве `zap-demo-reports` сохраняются исходный отчёт `zap.json` и отчёт проекта
 `security-report.json`. Второй файл можно открыть на сайте кнопкой **Открыть отчёт JSON**.
+
+## Материалы для сдачи
+
+[Итоговый отчёт и речь для демонстрации](submission/RESULTS.md) · [Презентация, 10 слайдов](submission/defense.pdf) · [Тренировочный стенд](submission/training.json) · [Проверочный стенд](submission/holdout.json) · [JSON Schema](submission/report.schema.json)

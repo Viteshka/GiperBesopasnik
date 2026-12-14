@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T13:44:53.830232+00:00",
+  "tool": {
+    "name": "security-check",
+    "version": "0.4.0",
+    "llm_enabled": true
+  },
+  "input": {
+    "path": "submission/bulletin.py",
+    "github_repo": null,
+    "url": "http://127.0.0.1:56527/"
+  },
+  "plan": [
+    {
+      "tool": "sast",
+      "reason": "Проверить исходный код Python на уровне AST для выявления потенциальных уязвимостей до запуска приложения."
+    },
+    {
+      "tool": "dast",
+      "reason": "Проверить HTTP-заголовки ответов на наличие небезопасных или отсутствующих защитных настроек."
+    }
+  ],
+  "stages": [
+    {
+      "name": "sast",
+      "checked": 1,
+      "status": "ok",
+      "metadata": {}
+    },
+    {
+      "name": "dast",
+      "checked": 1,
+      "status": "ok",
+      "metadata": {}
+    }
+  ],
+  "summary": {
+    "status": "ok",
+    "total_findings": 2,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 1,
+      "info": 0
+    },
+    "error_count": 0,
+    "files_checked": 1,
+    "urls_checked": 1
+  },
+  "findings": [
+    {
+      "rule_id": "DAST001",
+      "type": "dast",
+      "title": "Адрес использует HTTP",
+      "severity": "medium",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56527/",
+      "line": null,
+      "evidence": "scheme=http",
+      "description": "Соединение с указанным адресом не шифруется TLS.",
+      "recommendation": "Настройте HTTPS для передачи чувствительных данных.",
+      "id": "F0001",
+      "fingerprint": "f7128c6d9f17ffee4954b132b2c24cd674fd4842401ea3c5fa77fc2f6dfe6514"
+    },
+    {
+      "rule_id": "DAST007",
+      "type": "dast",
+      "title": "Проверьте разрешение на встраивание страницы",
+      "severity": "low",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56527/",
+      "line": null,
+      "evidence": "frame-ancestors / X-Frame-Options",
+      "description": "HTML-ответ не задаёт явного ограничения на сайты, которые могут встроить страницу.",
+      "recommendation": "Если встраивание не требуется, задайте frame-ancestors 'none' в CSP.",
+      "id": "F0002",
+      "fingerprint": "a8ef098f9419e89f9b08aa5fcea266522168bf530051ee047a232730a507d875"
+    }
+  ],
+  "llm_analysis": {
+    "status": "ok",
+    "model": "qwen3.8-flash-next",
+    "items": [
+      {
+        "finding_id": "F0001",
+        "explanation": "Использование HTTP означает, что трафик между клиентом и сервером не шифруется, что может привести к перехвату или подмене данных.",
+        "recommendation": "Перевести адрес на HTTPS, настроить TLS-сертификат и принудительный редирект с HTTP на HTTPS.",
+        "manual_check": "Проверить, что ресурс доступен по HTTPS, сертификат валиден, а HTTP-запросы корректно перенаправляются на HTTPS."
+      },
+      {
+        "finding_id": "F0002",
+        "explanation": "Отсутствие ограничений на встраивание страницы может позволить злоумышленнику встроить её в iframe на вредоносном сайте и использовать для clickjacking.",
+        "recommendation": "Установить заголовок Content-Security-Policy: frame-ancestors или X-Frame-Options, разрешающий встраивание только доверенным источникам.",
+        "manual_check": "Проверить HTTP-ответы на наличие заголовков CSP frame-ancestors или X-Frame-Options и убедиться, что они соответствуют требуемой политике встраивания."
+      }
+    ]
+  },
+  "errors": [],
+  "planning": {
+    "status": "ok",
+    "model": "qwen3.8-flash-next",
+    "steps": [
+      {
+        "tool": "sast",
+        "reason": "Проверить исходный код Python на уровне AST для выявления потенциальных уязвимостей до запуска приложения."
+      },
+      {
+        "tool": "dast",
+        "reason": "Проверить HTTP-заголовки ответов на наличие небезопасных или отсутствующих защитных настроек."
+      }
+    ]
+  }
+}

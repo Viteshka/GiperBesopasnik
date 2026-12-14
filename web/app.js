@@ -111,7 +111,30 @@ function renderErrors(errors) {
   });
 }
 
-function renderReport(report, downloadUrl) {
+const historyMenu = document.querySelector("#scan-history");
+let recentReports = [];
+try {
+  const saved = JSON.parse(sessionStorage.getItem("scan-history") || "[]");
+  if (Array.isArray(saved)) recentReports = saved.slice(0, 5);
+} catch { /* Хранилище вкладки может быть отключено. */ }
+
+function updateHistoryMenu() {
+  historyMenu.length = 1;
+  recentReports.forEach((entry, index) => {
+    const target = entry.input.github_repo || entry.input.path || entry.input.url || "Отчёт";
+    historyMenu.add(new Option(`${new Date(entry.generated_at).toLocaleString()} · ${target}`, String(index)));
+  });
+}
+updateHistoryMenu();
+historyMenu.onchange = () => {
+  if (historyMenu.value === "") return;
+  const entry = recentReports[Number(historyMenu.value)];
+  if (previousDownload) URL.revokeObjectURL(previousDownload);
+  previousDownload = URL.createObjectURL(new Blob([JSON.stringify(entry, null, 2)], {type:"application/json"}));
+  renderReport(entry, previousDownload, false);
+};
+
+function renderReport(report, downloadUrl, remember = true) {
   const status = report.summary.status;
   resultSection.hidden = false;
   resultStatus.className = `result-status status-${status}`;
@@ -142,6 +165,12 @@ function renderReport(report, downloadUrl) {
   scanMeta.textContent = `Режим: ${(report.input.sast_engine || "SAST").toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;
   downloadLink.href = downloadUrl;
   downloadLink.hidden = false;
+  if (remember) {
+    recentReports = [report, ...recentReports.filter(entry => entry.generated_at !== report.generated_at)].slice(0, 5);
+    try { sessionStorage.setItem("scan-history", JSON.stringify(recentReports)); } catch { /* Доступно в памяти вкладки. */ }
+    updateHistoryMenu();
+    historyMenu.value = "0";
+  }
   resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 

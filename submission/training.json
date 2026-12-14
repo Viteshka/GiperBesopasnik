@@ -1,0 +1,195 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-14T13:44:56.041429+00:00",
+  "tool": {
+    "name": "security-check",
+    "version": "0.4.0",
+    "llm_enabled": true
+  },
+  "input": {
+    "path": "benchmarks/training/source.py",
+    "github_repo": null,
+    "url": "http://127.0.0.1:56526/"
+  },
+  "plan": [
+    {
+      "tool": "sast",
+      "reason": "Проверить Python-код через AST на потенциальные уязвимости и небезопасные паттерны."
+    },
+    {
+      "tool": "dast",
+      "reason": "Проверить HTTP-заголовки ответа на базовые проблемы безопасности."
+    }
+  ],
+  "stages": [
+    {
+      "name": "sast",
+      "checked": 1,
+      "status": "ok",
+      "metadata": {}
+    },
+    {
+      "name": "dast",
+      "checked": 1,
+      "status": "ok",
+      "metadata": {}
+    }
+  ],
+  "summary": {
+    "status": "ok",
+    "total_findings": 6,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 1,
+      "low": 3,
+      "info": 0
+    },
+    "error_count": 0,
+    "files_checked": 1,
+    "urls_checked": 1
+  },
+  "findings": [
+    {
+      "rule_id": "SAST004",
+      "type": "sast",
+      "title": "Возможный секрет в исходном коде",
+      "severity": "high",
+      "confidence": "medium",
+      "target": "benchmarks\\training\\source.py",
+      "line": 2,
+      "evidence": "password = <redacted>",
+      "description": "Переменной с именем секрета присвоена непустая строковая константа.",
+      "recommendation": "Храните реальные секреты в переменных окружения; раскрытый секрет замените.",
+      "id": "F0001",
+      "fingerprint": "48c275eee944ac0530d42ac6ee79f9d8af455092d14633da3a9d3ef4ee99b027"
+    },
+    {
+      "rule_id": "SAST001",
+      "type": "sast",
+      "title": "Динамическое выполнение Python-кода",
+      "severity": "high",
+      "confidence": "medium",
+      "target": "benchmarks\\training\\source.py",
+      "line": 4,
+      "evidence": "eval(...)",
+      "description": "Внешние данные в таком вызове могут стать исполняемым кодом.",
+      "recommendation": "Замените выполнение строки явной логикой или подходящим парсером данных.",
+      "id": "F0002",
+      "fingerprint": "fcfa1f82645795933cc83ae7a20abf6c0cd18a13e62556c74dc57fc131300d63"
+    },
+    {
+      "rule_id": "DAST001",
+      "type": "dast",
+      "title": "Адрес использует HTTP",
+      "severity": "medium",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56526/",
+      "line": null,
+      "evidence": "scheme=http",
+      "description": "Соединение с указанным адресом не шифруется TLS.",
+      "recommendation": "Настройте HTTPS для передачи чувствительных данных.",
+      "id": "F0003",
+      "fingerprint": "88bf9db0fe42b7d1c80048f56143123509c022bf3bf32e514e4529fb79c6d8c8"
+    },
+    {
+      "rule_id": "DAST003",
+      "type": "dast",
+      "title": "Не задан X-Content-Type-Options: nosniff",
+      "severity": "low",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56526/",
+      "line": null,
+      "evidence": "X-Content-Type-Options: nosniff <not set>",
+      "description": "Ответ не запрещает браузеру угадывать MIME-тип содержимого.",
+      "recommendation": "Указывайте корректный Content-Type и X-Content-Type-Options: nosniff.",
+      "id": "F0004",
+      "fingerprint": "9dd5f8a44223ef32b6a52ed02542b016ccf0579044cb710761b7c0910e593958"
+    },
+    {
+      "rule_id": "DAST004",
+      "type": "dast",
+      "title": "У HTML-страницы отсутствует CSP",
+      "severity": "low",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56526/",
+      "line": null,
+      "evidence": "Content-Security-Policy: <missing>",
+      "description": "Страница не задает HTTP-политику ограничения загружаемых ресурсов.",
+      "recommendation": "Разработайте Content-Security-Policy с учетом ресурсов приложения.",
+      "id": "F0005",
+      "fingerprint": "931f6265c6ccc89c2615dec23346103da16536c5e06aeb42794d5aac39f9ca06"
+    },
+    {
+      "rule_id": "DAST007",
+      "type": "dast",
+      "title": "Проверьте разрешение на встраивание страницы",
+      "severity": "low",
+      "confidence": "high",
+      "target": "http://127.0.0.1:56526/",
+      "line": null,
+      "evidence": "frame-ancestors / X-Frame-Options",
+      "description": "HTML-ответ не задаёт явного ограничения на сайты, которые могут встроить страницу.",
+      "recommendation": "Если встраивание не требуется, задайте frame-ancestors 'none' в CSP.",
+      "id": "F0006",
+      "fingerprint": "1750f3cb06e1b140c94a0814abda424eb63edb354ffe87b43922dfe3687bb833"
+    }
+  ],
+  "llm_analysis": {
+    "status": "ok",
+    "model": "qwen3.8-flash-next",
+    "items": [
+      {
+        "finding_id": "F0001",
+        "explanation": "Секрет, хранящийся в исходном коде, может быть раскрыт через репозиторий, резервные копии, логи или артефакты сборки.",
+        "recommendation": "Удалить секрет из кода, хранить его в защищённом хранилище или переменных окружения и немедленно ротировать скомпрометированный секрет.",
+        "manual_check": "Проверить исходный код и историю коммитов, убедиться, что значение действительно было секретом, и подтвердить его ротацию и отсутствие в артефактах."
+      },
+      {
+        "finding_id": "F0002",
+        "explanation": "Использование eval может привести к удалённому выполнению кода, если в него попадают управляемые внешние данные.",
+        "recommendation": "Избегать eval, заменить его на безопасный парсинг данных, например ast.literal_eval, или на явную валидацию и обработку допустимых операций.",
+        "manual_check": "Проследить поток данных до eval, проверить, может ли внешний пользователь контролировать аргумент, и протестировать поведение на безопасных входных данных."
+      },
+      {
+        "finding_id": "F0003",
+        "explanation": "Использование HTTP без TLS позволяет перехватывать или изменять передаваемые данные в сети.",
+        "recommendation": "Перевести адрес на HTTPS, настроить редирект с HTTP на HTTPS и включить HSTS при необходимости.",
+        "manual_check": "Проверить доступность HTTPS-версии адреса, наличие редиректа и отсутствие передачи чувствительных данных по HTTP."
+      },
+      {
+        "finding_id": "F0004",
+        "explanation": "Отсутствие заголовка X-Content-Type-Options: nosniff позволяет браузеру угадывать MIME-тип, что может привести к исполнению содержимого как скрипта.",
+        "recommendation": "Добавить заголовок X-Content-Type-Options: nosniff для всех ответов, особенно для пользовательского содержимого.",
+        "manual_check": "Проверить HTTP-заголовки ответов и убедиться, что браузеры не интерпретируют загружаемые файлы как исполняемый контент."
+      },
+      {
+        "finding_id": "F0005",
+        "explanation": "Отсутствие CSP снижает защиту от XSS и несанкционированной загрузки внешних ресурсов.",
+        "recommendation": "Внедрить Content-Security-Policy, начиная с report-only режима, затем включить принудительный режим с корректными источниками ресурсов.",
+        "manual_check": "Проверить наличие CSP в ответах, проанализировать разрешённые источники и протестировать загрузку инлайн-скриптов и внешних ресурсов."
+      },
+      {
+        "finding_id": "F0006",
+        "explanation": "Отсутствие ограничений на встраивание страницы может позволить злоумышленнику использовать страницу в iframe для атак типа clickjacking.",
+        "recommendation": "Установить заголовок Content-Security-Policy: frame-ancestors или X-Frame-Options с явным разрешением только доверенных источников.",
+        "manual_check": "Проверить HTTP-заголовки ответов и выполнить тестовую попытку встроить страницу в iframe с внешнего сайта."
+      }
+    ]
+  },
+  "errors": [],
+  "planning": {
+    "status": "ok",
+    "model": "qwen3.8-flash-next",
+    "steps": [
+      {
+        "tool": "sast",
+        "reason": "Проверить Python-код через AST на потенциальные уязвимости и небезопасные паттерны."
+      },
+      {
+        "tool": "dast",
+        "reason": "Проверить HTTP-заголовки ответа на базовые проблемы безопасности."
+      }
+    ]
+  }
+}
