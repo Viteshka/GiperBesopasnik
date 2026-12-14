@@ -65,13 +65,17 @@ function dossierCard(title, summary, marker, fields, severity) {
   return card;
 }
 
-function renderFindings(findings, explanations) {
+function renderFindings(findings, explanations, severity) {
   findingsList.replaceChildren();
   if (!findings.length) {
     findingsList.append(textNode("div", "Срабатываний не найдено. Это не заменяет ручную проверку.", "empty-state"));
     return;
   }
-  findings.forEach((finding) => {
+  const visible = severity ? findings.filter(item => item.severity === severity) : findings;
+  if (!visible.length) {
+    findingsList.append(textNode("div", "Находок выбранной критичности нет.", "empty-state"));
+  }
+  visible.forEach((finding) => {
     const explanation = explanations.get(finding.id);
     const marker = `${finding.id} · ${finding.severity.toUpperCase()}`;
     findingsList.append(dossierCard(finding.title, finding.description, marker, [
@@ -129,7 +133,11 @@ function renderReport(report, downloadUrl) {
       : "Запрос пропущен: нет находок для пояснения.";
   }
   document.querySelector("#llm-status").textContent = `API нейросети — ${apiStatus}`;
-  renderFindings(report.findings, new Map(analysis.items.map(item => [item.finding_id, item])));
+  const filter = document.querySelector("#severity-filter");
+  const explanations = new Map(analysis.items.map(item => [item.finding_id, item]));
+  filter.value = "";
+  filter.onchange = () => renderFindings(report.findings, explanations, filter.value);
+  filter.onchange();
   renderErrors(report.errors);
   scanMeta.textContent = `Режим: ${(report.input.sast_engine || "SAST").toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;
   downloadLink.href = downloadUrl;

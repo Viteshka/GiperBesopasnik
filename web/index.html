@@ -82,6 +82,15 @@
         <div class="findings-layout">
           <div>
             <h3>НАХОДКИ</h3>
+            <label for="severity-filter">Критичность</label>
+            <select id="severity-filter" class="example-button">
+              <option value="">Все уровни</option>
+              <option value="critical">Критическая</option>
+              <option value="high">Высокая</option>
+              <option value="medium">Средняя</option>
+              <option value="low">Низкая</option>
+              <option value="info">Информационная</option>
+            </select>
             <div id="findings-list" class="findings-list"></div>
           </div>
           <aside class="analysis-notes">
