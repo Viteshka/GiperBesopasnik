@@ -65,13 +65,17 @@ function dossierCard(title, summary, marker, fields, severity) {
   return card;
 }
 
-function renderFindings(findings, explanations) {
+function renderFindings(findings, explanations, severity) {
   findingsList.replaceChildren();
   if (!findings.length) {
     findingsList.append(textNode("div", "Срабатываний не найдено. Это не заменяет ручную проверку.", "empty-state"));
     return;
   }
-  findings.forEach((finding) => {
+  const visible = severity ? findings.filter(item => item.severity === severity) : findings;
+  if (!visible.length) {
+    findingsList.append(textNode("div", "Находок выбранной критичности нет.", "empty-state"));
+  }
+  visible.forEach((finding) => {
     const explanation = explanations.get(finding.id);
     const marker = `${finding.id} · ${finding.severity.toUpperCase()}`;
     findingsList.append(dossierCard(finding.title, finding.description, marker, [
@@ -107,7 +111,30 @@ function renderErrors(errors) {
   });
 }
 
-function renderReport(report, downloadUrl) {
+const historyMenu = document.querySelector("#scan-history");
+let recentReports = [];
+try {
+  const saved = JSON.parse(sessionStorage.getItem("scan-history") || "[]");
+  if (Array.isArray(saved)) recentReports = saved.slice(0, 5);
+} catch { /* Хранилище вкладки может быть отключено. */ }
+
+function updateHistoryMenu() {
+  historyMenu.length = 1;
+  recentReports.forEach((entry, index) => {
+    const target = entry.input.github_repo || entry.input.path || entry.input.url || "Отчёт";
+    historyMenu.add(new Option(`${new Date(entry.generated_at).toLocaleString()} · ${target}`, String(index)));
+  });
+}
+updateHistoryMenu();
+historyMenu.onchange = () => {
+  if (historyMenu.value === "") return;
+  const entry = recentReports[Number(historyMenu.value)];
+  if (previousDownload) URL.revokeObjectURL(previousDownload);
+  previousDownload = URL.createObjectURL(new Blob([JSON.stringify(entry, null, 2)], {type:"application/json"}));
+  renderReport(entry, previousDownload, false);
+};
+
+function renderReport(report, downloadUrl, remember = true) {
   const status = report.summary.status;
   resultSection.hidden = false;
   resultStatus.className = `result-status status-${status}`;
@@ -129,11 +156,21 @@ function renderReport(report, downloadUrl) {
       : "Запрос пропущен: нет находок для пояснения.";
   }
   document.querySelector("#llm-status").textContent = `API нейросети — ${apiStatus}`;
-  renderFindings(report.findings, new Map(analysis.items.map(item => [item.finding_id, item])));
+  const filter = document.querySelector("#severity-filter");
+  const explanations = new Map(analysis.items.map(item => [item.finding_id, item]));
+  filter.value = "";
+  filter.onchange = () => renderFindings(report.findings, explanations, filter.value);
+  filter.onchange();
   renderErrors(report.errors);
   scanMeta.textContent = `Режим: ${(report.input.sast_engine || "SAST").toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;
   downloadLink.href = downloadUrl;
   downloadLink.hidden = false;
+  if (remember) {
+    recentReports = [report, ...recentReports.filter(entry => entry.generated_at !== report.generated_at)].slice(0, 5);
+    try { sessionStorage.setItem("scan-history", JSON.stringify(recentReports)); } catch { /* Доступно в памяти вкладки. */ }
+    updateHistoryMenu();
+    historyMenu.value = "0";
+  }
   resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 

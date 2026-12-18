@@ -1,5 +1,6 @@
 """Общие структуры результатов и формирование JSON-отчета."""
 
+import hashlib
 import json
 import os
 import tempfile
@@ -55,8 +56,13 @@ def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
         SEVERITIES.index(item["severity"]), item["target"],
         item["line"] or 0, item["rule_id"],
     ))
-    findings = [dict(item, id=f"F{index:04d}")
-                for index, item in enumerate(findings, start=1)]
+    numbered = []
+    for index, item in enumerate(findings, start=1):
+        location = str(item["target"]).replace("\\", "/")
+        identity = [item["type"], item["rule_id"], location, item["line"], item["evidence"]]
+        digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
+        numbered.append(dict(item, id=f"F{index:04d}", fingerprint=digest))
+    findings = numbered
     checked = sum(result.checked for result in results)
     return {
         "schema_version": "1.0",
