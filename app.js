@@ -78,11 +78,14 @@ function renderFindings(findings, explanations, severity) {
   visible.forEach((finding) => {
     const explanation = explanations.get(finding.id);
     const marker = `${finding.id} · ${finding.severity.toUpperCase()}`;
-    findingsList.append(dossierCard(finding.title, finding.description, marker, [
+    const assessment = document.querySelector('input[name="team"]:checked').value === "red";
+    const focus = assessment ? finding.evidence : finding.recommendation;
+    findingsList.append(dossierCard(finding.title, focus || finding.description, marker, [
       ["Расположение", finding.target || "Не указано"],
       ["Строка", finding.line],
       ["Правило", finding.rule_id],
       ["Критичность", finding.severity],
+      ["Уверенность правила", finding.confidence],
       ["Описание", finding.description],
       ["Что обнаружено", finding.evidence],
       ["Рекомендация", finding.recommendation],
@@ -159,7 +162,17 @@ function renderReport(report, downloadUrl, remember = true) {
   const filter = document.querySelector("#severity-filter");
   const explanations = new Map(analysis.items.map(item => [item.finding_id, item]));
   filter.value = "";
-  filter.onchange = () => renderFindings(report.findings, explanations, filter.value);
+  filter.onchange = () => {
+    const assessment = document.querySelector('input[name="team"]:checked').value === "red";
+    document.querySelector("#team-title").textContent = assessment ? "СВИДЕТЕЛЬСТВА И ПОКРЫТИЕ" : "ПЛАН ИСПРАВЛЕНИЙ";
+    const stages = report.stages.map(stage => `${stage.name}: ${stage.status} (${stage.checked})`);
+    const priorities = report.findings.filter(f => ["high", "critical"].includes(f.severity)).length;
+    document.querySelector("#team-summary").textContent = assessment
+      ? `Этапы проверки: ${stages.join(" · ") || "нет выполненных этапов"}. Проверено URL: ${report.summary.urls_checked}.`
+      : `Высокий и критический приоритет: ${priorities}. Исправления указаны в карточках.`;
+    renderFindings(report.findings, explanations, filter.value);
+  };
+  document.querySelector("#team-mode").onchange = filter.onchange;
   filter.onchange();
   renderErrors(report.errors);
   scanMeta.textContent = `Режим: ${(report.input.sast_engine || "SAST").toUpperCase()} / Этапов: ${report.stages.length} / Ошибок: ${report.summary.error_count}`;

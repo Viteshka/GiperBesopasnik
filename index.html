@@ -35,6 +35,11 @@
         </div>
 
         <form id="scan-form" novalidate>
+          <fieldset id="team-mode">
+            <legend>Режим работы</legend>
+            <label><input type="radio" name="team" value="blue" checked> Blue Team · Исправления</label>
+            <label><input type="radio" name="team" value="red"> Red Team · Оценка покрытия</label>
+          </fieldset>
           <label for="repository-url">Ссылка на публичный GitHub-репозиторий</label>
           <div class="input-row">
             <input id="repository-url" name="repository-url" type="url" inputmode="url" placeholder="https://github.com/owner/repository" autocomplete="url" required>
@@ -83,7 +88,8 @@
         <div id="summary-grid" class="summary-grid" aria-label="Сводка находок"></div>
         <div class="findings-layout">
           <div>
-            <h3>НАХОДКИ</h3>
+            <h3 id="team-title">НАХОДКИ</h3>
+            <p id="team-summary" aria-live="polite"></p>
             <label for="severity-filter">Критичность</label>
             <select id="severity-filter" class="example-button">
               <option value="">Все уровни</option>
