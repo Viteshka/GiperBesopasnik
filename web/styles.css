@@ -452,3 +452,8 @@ footer {
 /* Hidden panels must stay hidden even when component styles set display. */
 [hidden] { display: none !important; }
 .engine-option:disabled, .example-button:disabled { cursor: wait; opacity: .65; }
+#team-mode { display:flex; flex-wrap:wrap; gap:.75rem; border:2px solid currentColor; padding:.75rem; margin:0 0 1rem; }
+#team-mode label { cursor:pointer; padding:.5rem; border:2px solid transparent; }
+#team-mode label:has(:checked) { border-color:currentColor; font-weight:800; }
+#team-mode input[value="blue"] { accent-color:#184d98; }
+#team-mode input[value="red"] { accent-color:#a72529; }
