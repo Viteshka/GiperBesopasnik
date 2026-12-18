@@ -10,6 +10,11 @@ on:
         description: Получить пояснения от LLM
         default: true
         type: boolean
+      strategy:
+        description: Стратегия пояснений модели
+        type: choice
+        options: [blue, red]
+        default: blue
 
 permissions:
   contents: read
@@ -30,12 +35,13 @@ jobs:
         env:
           REPOSITORY_URL: ${{ inputs.repository_url }}
           EXPLAIN: ${{ inputs.explain }}
+          STRATEGY: ${{ inputs.strategy }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
           OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
         run: |
           options=()
-          if [[ "$EXPLAIN" == "true" ]]; then options+=(--llm); fi
+          if [[ "$EXPLAIN" == "true" ]]; then options+=(--llm --strategy "$STRATEGY"); fi
           python main.py --github-repo "$REPOSITORY_URL" --sast-engine both "${options[@]}" --output security-report.json > /dev/null
       - name: Сохранить JSON, включая частичный отчёт
         if: ${{ !cancelled() && hashFiles('security-report.json') != '' }}

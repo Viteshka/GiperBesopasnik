@@ -10,6 +10,7 @@ from github_repo import GithubRepositoryError, parse_github_repository, run_gith
 from llm import LlmError, analyze_report, error_analysis, error_to_report
 from report import build_report, make_error, serialize_report, write_report
 from planner import available_tools, propose_plan
+from llm import TEAM_STRATEGIES
 from sast import run_sast
 from semgrep_adapter import run_semgrep
 from zap_report import read_zap_report
@@ -47,7 +48,10 @@ def parse_args(argv=None):
     parser.add_argument("--llm", action="store_true", help="Объяснить найденные проблемы через LLM")
     parser.add_argument("--plan-only", action="store_true", help="Получить проверенный LLM-план без запуска сканеров")
     parser.add_argument("--agent", action="store_true", help="Составить и исполнить LLM-план, затем объяснить находки")
+    parser.add_argument("--strategy", choices=tuple(TEAM_STRATEGIES), help="Стратегия планирования и пояснений")
     args = parser.parse_args(argv)
+    if args.strategy and not (args.agent or args.plan_only or args.llm):
+        raise ArgumentError("--strategy применяется вместе с --agent, --plan-only или --llm.")
     if args.zap_report and (args.agent or args.plan_only):
         raise ArgumentError("Импорт ZAP доступен в режиме фиксированных проверок.")
     if not any((args.path, args.url, args.github_repo, args.zap_report)):
@@ -119,19 +123,22 @@ def main(argv=None):
         # Некорректный URL может содержать пароль, поэтому не копируем его в отчет.
         inputs = {
             "path": args.path,
+            "sast_engine": args.sast_engine,
             "github_repo": args.github_repo.source_url if args.github_repo else None,
             "url": args.url if args.url and validate_url(args.url) else None,
         }
+        if args.strategy:
+            inputs["strategy"] = args.strategy
         if args.plan_only:
             allowed = available_tools(bool(args.path or args.github_repo), bool(args.url and validate_url(args.url)), args.sast_engine)
             if not allowed:
                 raise ArgumentError("Нет доступных инструментов для указанных входных данных.")
             try:
-                proposed = propose_plan(allowed)
+                proposed = propose_plan(allowed, strategy=TEAM_STRATEGIES.get(args.strategy))
                 report = build_report(inputs, proposed["steps"], [])
                 report["planning"] = proposed
             except LlmError as error:
-                report = build_report(inputs, [], [], [error_to_report(error)])
+                report = build_report(inputs, [], [], [error_to_report(error, "planning")])
                 report["planning"] = {"status": "error", "error_code": error.code}
             if output:
                 write_report(report, output)
@@ -142,9 +149,9 @@ def main(argv=None):
             if not allowed:
                 raise ArgumentError("Нет доступных инструментов для плана.")
             try:
-                planning = propose_plan(allowed)
+                planning = propose_plan(allowed, strategy=TEAM_STRATEGIES.get(args.strategy))
             except LlmError as error:
-                errors.append(error_to_report(error))
+                errors.append(error_to_report(error, "planning"))
                 planning = {"status": "fallback", "error_code": error.code,
                             "steps": [{"tool": tool, "reason": "Базовый план при ошибке LLM"} for tool in allowed]}
             plan = planning["steps"]

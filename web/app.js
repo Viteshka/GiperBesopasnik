@@ -144,10 +144,13 @@ function renderReport(report, downloadUrl, remember = true) {
   resultStatus.textContent = `${status.toUpperCase()} / ${report.summary.total_findings} НАХОДОК / ${report.summary.files_checked} ФАЙЛОВ ПРОВЕРЕНО`;
   renderSummary(report.summary);
   document.querySelector("#planning-status").textContent = report.planning
-    ? `${report.input.strategy || "Агент"} · ${report.planning.status === "ok" ? "План модели" : "Резервный план (" + report.planning.error_code + ")"} — ${report.planning.steps.map(step => step.tool).join(" → ")}`
+    ? [report.input.strategy || "Агент",
+       {ok: "План модели", fallback: "Резервный план", error: "Ошибка планирования"}[report.planning.status],
+       report.planning.error_code, report.planning.steps?.map(step => step.tool).join(" → ")
+      ].filter(Boolean).join(" · ")
     : "План: фиксированные проверки";
   const analysis = report.llm_analysis;
-  const apiError = report.errors.find(error => error.stage === "llm");
+  const apiError = report.errors.find(error => error.code === analysis.error_code && error.stage === "llm");
   let apiStatus = "Запрос отключён.";
   if (analysis.status === "ok") {
     apiStatus = `Ответ получен от ${analysis.model}. Пояснений в JSON: ${analysis.items.length}.`;
@@ -278,6 +281,9 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked, strategy: document.querySelector('input[name="team"]:checked').value }),
     });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(`Сервер проверки недоступен (HTTP ${response.status})`);
+      }
       payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "REQUEST_FAILED");
     }

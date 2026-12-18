@@ -94,7 +94,7 @@ def analyze_repository(repository_url, engine="builtin", llm_requested=False, ag
         try:
             planning = propose_plan(allowed, strategy=TEAM_STRATEGIES[strategy])
         except LlmError as error:
-            extra_errors.append(error_to_report(error))
+            extra_errors.append(error_to_report(error, "planning"))
             planning = {"status": "fallback", "error_code": error.code,
                         "steps": [{"tool": tool, "reason": "Базовый план при ошибке LLM"} for tool in allowed]}
         plan = planning["steps"]

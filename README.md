@@ -319,3 +319,16 @@ docker run --rm giperbesopasnik python main.py --path examples/demo_source.py
 ## Материалы для сдачи
 
 [Итоговый отчёт и речь для демонстрации](submission/RESULTS.md) · [Презентация, 10 слайдов](submission/defense.pdf) · [Тренировочный стенд](submission/training.json) · [Проверочный стенд](submission/holdout.json) · [JSON Schema](submission/report.schema.json)
+
+### Стратегии агента
+
+В веб-форме выберите Blue Team или Red Team перед запуском. Для CLI используйте
+`python main.py --path examples/demo_source.py --agent --strategy blue`.
+Режим red оценивает свидетельства и предпосылки риска. Ключ --plan-only позволяет
+посмотреть план, а --llm запрашивает пояснения при фиксированном наборе проверок.
+В GitHub Actions выбор стратегии действует при включённых пояснениях.
+
+В JSON поле planning.status показывает результат планирования. При fallback
+исполнитель запускает базовые проверки. Ошибки этапа planning относятся к плану,
+ошибки llm — к пояснениям. Ответ API с явным отказом получает код LLM_REFUSED,
+ответ с исчерпанным лимитом — LLM_RESPONSE_TRUNCATED.

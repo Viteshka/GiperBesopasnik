@@ -259,8 +259,14 @@ def request_completion(messages, environ=None, opener=urlopen):
         raise LlmError("LLM_RESPONSE_TOO_LARGE", "Ответ LLM слишком большой.")
     try:
         response_data = json.loads(raw_response.decode("utf-8"))
-        content = response_data["choices"][0]["message"]["content"]
-    except (UnicodeError, json.JSONDecodeError, KeyError, IndexError, TypeError):
+        choice = response_data["choices"][0]
+        message = choice["message"]
+        if message.get("refusal") or choice.get("finish_reason") == "content_filter":
+            raise LlmError("LLM_REFUSED", "Модель отклонила запрос.")
+        if choice.get("finish_reason") == "length":
+            raise LlmError("LLM_RESPONSE_TRUNCATED", "Модель исчерпала лимит ответа.")
+        content = message["content"]
+    except (UnicodeError, json.JSONDecodeError, KeyError, IndexError, TypeError, AttributeError):
         raise LlmError(
             "LLM_RESPONSE_INVALID",
             "API вернул ответ в неподдерживаемом формате.",
@@ -385,5 +391,5 @@ def error_analysis(error):
     }
 
 
-def error_to_report(error):
-    return make_error(error.code, error.message, "llm", hint=error.hint)
+def error_to_report(error, stage="llm"):
+    return make_error(error.code, error.message, stage, hint=error.hint)

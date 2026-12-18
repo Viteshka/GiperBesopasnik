@@ -21,6 +21,7 @@ class WebAgentTests(unittest.TestCase):
         self.assertEqual(report["planning"]["status"], "fallback")
         self.assertEqual({e["code"] for e in report["errors"]}, {"PLAN_FAILED", "EXPLAIN_FAILED"})
         self.assertEqual(report["summary"]["status"], "partial")
+        self.assertEqual([e["stage"] for e in report["errors"]], ["planning", "llm"])
 
     def test_invalid_repo_does_not_call_model(self):
         with patch("web_app.propose_plan") as model:
