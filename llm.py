@@ -355,12 +355,22 @@ def parse_analysis(content, finding_ids):
     return parsed_items
 
 
+TEAM_STRATEGIES = {
+    "blue": "Blue Team: расставь приоритеты исправлений и предложи критерии приёмки после исправления.",
+    "red": "Red Team, настольное моделирование угроз: оцени предпосылки риска, границы свидетельств и возможные ложные срабатывания. Для ручной проверки используй чтение кода и настроек.",
+}
+
+
 def analyze_report(report, environ=None, opener=urlopen):
     """Возвращает отдельный раздел отчета; находки сканеров не изменяются."""
     findings = report["findings"]
     if not findings:
         return {"status": "skipped", "model": None, "items": []}
-    content, model = request_completion(build_messages(report), environ, opener)
+    messages = build_messages(report)
+    strategy = report.get("input", {}).get("strategy")
+    if strategy in TEAM_STRATEGIES:
+        messages[0]["content"] += " " + TEAM_STRATEGIES[strategy]
+    content, model = request_completion(messages, environ, opener)
     items = parse_analysis(content, [item["id"] for item in findings])
     return {"status": "ok", "model": model, "items": items}
 

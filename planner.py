@@ -40,7 +40,7 @@ def validate_plan(content, allowed):
     return plan
 
 
-def propose_plan(allowed, completion=request_completion):
+def propose_plan(allowed, completion=request_completion, strategy=None):
     """Only tool availability is sent to the model, never source paths or URLs."""
     messages = [
         {"role": "system", "content":
@@ -49,5 +49,17 @@ def propose_plan(allowed, completion=request_completion):
          'sast — AST Python, semgrep — внешний SAST, dast — только HTTP-заголовки. '
          'Не добавляй команды, параметры или адреса.'},
         {"role": "user", "content": json.dumps({"available_tools": allowed})}]
+    if strategy:
+        messages[0]["content"] += " " + strategy
     content, model = completion(messages)
-    return {"status": "ok", "model": model, **validate_plan(content, allowed)}
+    try:
+        plan = validate_plan(content, allowed)
+    except LlmError:
+        if not strategy:
+            raise
+        # Один повтор при неверной структуре. Отказ модели не используем как инструкцию.
+        messages[0]["content"] += ' Проверь формат: верхний ключ только "steps", у каждого шага только "tool" и "reason".'
+        content, model = completion(messages)
+        plan = validate_plan(content, allowed)
+        return {"status": "ok", "attempts": 2, "model": model, **plan}
+    return {"status": "ok", "model": model, **plan}

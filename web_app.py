@@ -16,6 +16,7 @@ from github_repo import GithubRepositoryError, parse_github_repository, run_gith
 from llm import LlmError, analyze_report, error_analysis, error_to_report
 from report import build_report, make_error, serialize_report
 from planner import available_tools, propose_plan
+from llm import TEAM_STRATEGIES
 from sast import run_sast
 from semgrep_adapter import run_semgrep
 
@@ -59,12 +60,14 @@ def run_github_engines(repository, engine):
     return run_github_scanners(repository, 30, scanners)
 
 
-def analyze_repository(repository_url, engine="builtin", llm_requested=False, agent=False):
+def analyze_repository(repository_url, engine="builtin", llm_requested=False, agent=False, strategy="blue"):
     """Возвращает отчет для фронтенда; ошибки ввода остаются в стандартизированном JSON."""
     llm_requested = llm_requested or agent
     planning = None
     extra_errors = []
     inputs = {"path": None, "github_repo": None, "url": None, "sast_engine": engine}
+    if llm_requested:
+        inputs["strategy"] = strategy
     plan = [{"stage": "github", "action": "Скачать ZIP публичного GitHub-репозитория."}]
     if engine == "both":
         plan.append({"stage": "semgrep", "action": "Запустить Semgrep как внешний SAST-движок."})
@@ -89,7 +92,7 @@ def analyze_repository(repository_url, engine="builtin", llm_requested=False, ag
     if agent:
         allowed = available_tools(True, False, engine)
         try:
-            planning = propose_plan(allowed)
+            planning = propose_plan(allowed, strategy=TEAM_STRATEGIES[strategy])
         except LlmError as error:
             extra_errors.append(error_to_report(error))
             planning = {"status": "fallback", "error_code": error.code,
@@ -167,7 +170,11 @@ class SecurityWebHandler(BaseHTTPRequestHandler):
         if not isinstance(agent, bool):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_AGENT_OPTION"})
             return
-        report = analyze_repository(repository_url, engine, llm_requested, agent)
+        strategy = payload.get("strategy", "blue")
+        if not isinstance(strategy, str) or strategy not in TEAM_STRATEGIES:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "INVALID_STRATEGY"})
+            return
+        report = analyze_repository(repository_url, engine, llm_requested, agent, strategy)
         report_id = REPORTS.save(report)
         self.send_json(HTTPStatus.OK, {
             "report": report,
