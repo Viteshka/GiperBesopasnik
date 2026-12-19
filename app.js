@@ -77,7 +77,8 @@ function renderFindings(findings, explanations, severity) {
   }
   visible.forEach((finding) => {
     const explanation = explanations.get(finding.id);
-    const marker = `${finding.id} · ${finding.severity.toUpperCase()}`;
+    const marker = [finding.id, finding.severity.toUpperCase(),
+                    finding.training_example && "Учебный пример"].filter(Boolean).join(" · ");
     const assessment = document.querySelector('input[name="team"]:checked').value === "red";
     const focus = assessment ? finding.evidence : finding.recommendation;
     findingsList.append(dossierCard(finding.title, focus || finding.description, marker, [
@@ -142,12 +143,18 @@ function renderReport(report, downloadUrl, remember = true) {
   resultSection.hidden = false;
   resultStatus.className = `result-status status-${status}`;
   resultStatus.textContent = `${status.toUpperCase()} / ${report.summary.total_findings} НАХОДОК / ${report.summary.files_checked} ФАЙЛОВ ПРОВЕРЕНО`;
+  if (report.summary.training_findings) {
+    resultStatus.textContent += ` / ИЗ НИХ УЧЕБНЫХ: ${report.summary.training_findings}`;
+  }
   renderSummary(report.summary);
   document.querySelector("#planning-status").textContent = report.planning
-    ? `План: ${report.planning.status} — ${report.planning.steps.map(step => step.tool).join(" → ")}`
+    ? [report.input.strategy || "Агент",
+       {ok: "План модели", fallback: "Резервный план", error: "Ошибка планирования"}[report.planning.status],
+       report.planning.error_code, report.planning.steps?.map(step => step.tool).join(" → ")
+      ].filter(Boolean).join(" · ")
     : "План: фиксированные проверки";
   const analysis = report.llm_analysis;
-  const apiError = report.errors.find(error => error.stage === "llm");
+  const apiError = report.errors.find(error => error.code === analysis.error_code && error.stage === "llm");
   let apiStatus = "Запрос отключён.";
   if (analysis.status === "ok") {
     apiStatus = `Ответ получен от ${analysis.model}. Пояснений в JSON: ${analysis.items.length}.`;
@@ -276,8 +283,11 @@ form.addEventListener("submit", async (event) => {
       const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked }),
+      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked, strategy: document.querySelector('input[name="team"]:checked').value }),
     });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(`Сервер проверки недоступен (HTTP ${response.status})`);
+      }
       payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "REQUEST_FAILED");
     }
