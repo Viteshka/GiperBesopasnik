@@ -24,6 +24,12 @@
           <p class="eyebrow">БЮРО БЕЗОПАСНОСТИ / STATIC ANALYSIS</p>
           <h1 id="page-title">КОД<br>ВЫСТОИТ<span class="signal-dot">?</span></h1>
           <p class="lede">В бетонных стенах бюро рождается защищённость. Проверь свой код на прочность и надёжность</p>
+          <fieldset id="team-mode">
+            <legend>Стратегия проверки</legend>
+            <label><input type="radio" name="team" value="blue" checked><span>Blue Team</span></label>
+            <label><input type="radio" name="team" value="red"><span>Red Team</span></label>
+          </fieldset>
+          <p class="team-description" aria-live="polite" id="team-description">Приоритет исправлений и критерии повторной проверки.</p>
           <p class="hero-note">ЦФТ СЛЕДИТ ЗА ТОБОЙ</p>
         </div>
       </section>
@@ -35,11 +41,6 @@
         </div>
 
         <form id="scan-form" novalidate>
-          <fieldset id="team-mode">
-            <legend>Режим работы</legend>
-            <label><input type="radio" name="team" value="blue" checked> Blue Team · Исправления</label>
-            <label><input type="radio" name="team" value="red"> Red Team · Оценка покрытия</label>
-          </fieldset>
           <label for="repository-url">Ссылка на публичный GitHub-репозиторий</label>
           <div class="input-row">
             <input id="repository-url" name="repository-url" type="url" inputmode="url" placeholder="https://github.com/owner/repository" autocomplete="url" required>
@@ -53,7 +54,7 @@
             </div>
             <button id="example-button" class="example-button" type="button">ПОКАЗАТЬ ПРИМЕР</button>
           </div>
-          <label class="llm-option"><input id="use-agent" type="checkbox"> Выбрать проверки через LLM и объяснить результаты</label>
+          <label class="llm-option"><input id="use-agent" type="checkbox" checked> Агент выбирает проверки и объясняет результаты по выбранной стратегии</label>
           <label class="llm-option"><input id="use-llm" type="checkbox" checked> Отправить описания находок в LLM для пояснения</label>
           <p id="form-message" class="form-message" aria-live="polite"></p>
           <button type="button" class="example-button" id="open-report">ОТКРЫТЬ ОТЧЁТ JSON</button>
