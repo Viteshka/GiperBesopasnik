@@ -47,6 +47,30 @@ def result_status(errors, checked):
     return "ok"
 
 
+TRAINING_FILES = {
+    "benchmarks/training/source.py",
+    "benchmarks/validation/source.py",
+    "examples/demo_source.py",
+}
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def is_training_file(location, repository):
+    if repository:
+        base = repository.rstrip("/")
+        project = base.split("/tree/", 1)[0].removesuffix(".git")
+        if project.lower() != "https://github.com/viteshka/giperbesopasnik":
+            return False
+        # Pages возвращает относительный путь, сервер добавляет URL репозитория.
+        return location.removeprefix(base + ":") in TRAINING_FILES
+    if location.partition("://")[1]:
+        return False
+    return Path(os.path.abspath(location)) in LOCAL_TRAINING_FILES
+
+
+LOCAL_TRAINING_FILES = {PROJECT_ROOT / filename for filename in TRAINING_FILES}
+
+
 def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
     findings = [finding for result in results for finding in result.findings]
     errors = [error for result in results for error in result.errors]
@@ -61,7 +85,10 @@ def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
         location = str(item["target"]).replace("\\", "/")
         identity = [item["type"], item["rule_id"], location, item["line"], item["evidence"]]
         digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
-        numbered.append(dict(item, id=f"F{index:04d}", fingerprint=digest))
+        finding = dict(item, id=f"F{index:04d}", fingerprint=digest)
+        if is_training_file(location, inputs.get("github_repo")):
+            finding["training_example"] = True
+        numbered.append(finding)
     findings = numbered
     checked = sum(result.checked for result in results)
     return {
@@ -78,6 +105,7 @@ def build_report(inputs, plan, results, extra_errors=None, llm_requested=False):
         "summary": {
             "status": result_status(errors, checked),
             "total_findings": len(findings),
+            "training_findings": sum(bool(item.get("training_example")) for item in findings),
             "by_severity": {
                 severity: sum(item["severity"] == severity for item in findings)
                 for severity in SEVERITIES

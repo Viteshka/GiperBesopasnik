@@ -77,7 +77,8 @@ function renderFindings(findings, explanations, severity) {
   }
   visible.forEach((finding) => {
     const explanation = explanations.get(finding.id);
-    const marker = `${finding.id} · ${finding.severity.toUpperCase()}`;
+    const marker = [finding.id, finding.severity.toUpperCase(),
+                    finding.training_example && "Учебный пример"].filter(Boolean).join(" · ");
     const assessment = document.querySelector('input[name="team"]:checked').value === "red";
     const focus = assessment ? finding.evidence : finding.recommendation;
     findingsList.append(dossierCard(finding.title, focus || finding.description, marker, [
@@ -142,6 +143,9 @@ function renderReport(report, downloadUrl, remember = true) {
   resultSection.hidden = false;
   resultStatus.className = `result-status status-${status}`;
   resultStatus.textContent = `${status.toUpperCase()} / ${report.summary.total_findings} НАХОДОК / ${report.summary.files_checked} ФАЙЛОВ ПРОВЕРЕНО`;
+  if (report.summary.training_findings) {
+    resultStatus.textContent += ` / ИЗ НИХ УЧЕБНЫХ: ${report.summary.training_findings}`;
+  }
   renderSummary(report.summary);
   document.querySelector("#planning-status").textContent = report.planning
     ? [report.input.strategy || "Агент",
