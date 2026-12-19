@@ -1,3 +1,15 @@
+const teamMode = document.querySelector("#team-mode");
+function selectedTeam() {
+  return teamMode.querySelector("input:checked").value;
+}
+function updateTeamDescription() {
+  document.querySelector("#team-description").textContent = selectedTeam() === "blue"
+    ? "Приоритет исправлений и критерии повторной проверки."
+    : "Предпосылки риска, свидетельства в коде и возможные ложные срабатывания.";
+}
+teamMode.addEventListener("change", updateTeamDescription);
+updateTeamDescription();
+
 const form = document.querySelector("#scan-form");
 const repositoryInput = document.querySelector("#repository-url");
 const message = document.querySelector("#form-message");
@@ -79,7 +91,7 @@ function renderFindings(findings, explanations, severity) {
     const explanation = explanations.get(finding.id);
     const marker = [finding.id, finding.severity.toUpperCase(),
                     finding.training_example && "Учебный пример"].filter(Boolean).join(" · ");
-    const assessment = document.querySelector('input[name="team"]:checked').value === "red";
+    const assessment = selectedTeam() === "red";
     const focus = assessment ? finding.evidence : finding.recommendation;
     findingsList.append(dossierCard(finding.title, focus || finding.description, marker, [
       ["Расположение", finding.target || "Не указано"],
@@ -170,7 +182,7 @@ function renderReport(report, downloadUrl, remember = true) {
   const explanations = new Map(analysis.items.map(item => [item.finding_id, item]));
   filter.value = "";
   filter.onchange = () => {
-    const assessment = document.querySelector('input[name="team"]:checked').value === "red";
+    const assessment = selectedTeam() === "red";
     document.querySelector("#team-title").textContent = assessment ? "СВИДЕТЕЛЬСТВА И ПОКРЫТИЕ" : "ПЛАН ИСПРАВЛЕНИЙ";
     const stages = report.stages.map(stage => `${stage.name}: ${stage.status} (${stage.checked})`);
     const priorities = report.findings.filter(f => ["high", "critical"].includes(f.severity)).length;
@@ -283,7 +295,7 @@ form.addEventListener("submit", async (event) => {
       const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked, strategy: document.querySelector('input[name="team"]:checked').value }),
+      body: JSON.stringify({ repository_url: repositoryUrl, engine: selectedEngine, llm: document.querySelector("#use-llm").checked, agent: document.querySelector("#use-agent").checked, strategy: selectedTeam() }),
     });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error(`Сервер проверки недоступен (HTTP ${response.status})`);
